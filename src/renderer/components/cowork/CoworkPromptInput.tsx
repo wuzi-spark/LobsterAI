@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { PaperAirplaneIcon, StopIcon, FolderIcon } from '@heroicons/react/24/solid';
+import { PaperAirplaneIcon, StopIcon, FolderIcon, MicrophoneIcon } from '@heroicons/react/24/solid';
 import { PhotoIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import PaperClipIcon from '../icons/PaperClipIcon';
 import XMarkIcon from '../icons/XMarkIcon';
+import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import ModelSelector from '../ModelSelector';
 import FolderSelectorPopover from './FolderSelectorPopover';
 import { SkillsButton, ActiveSkillBadge } from '../skills';
@@ -122,6 +123,13 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const [isDraggingFiles, setIsDraggingFiles] = useState(false);
     const [isAddingFile, setIsAddingFile] = useState(false);
     const [imageVisionHint, setImageVisionHint] = useState(false);
+
+    // Speech recognition
+    const { isListening, isSupported: isSpeechSupported, interimTranscript, startListening, confirmListening, cancelListening } = useSpeechRecognition({
+      onResult: (transcript) => {
+        setValue((prev) => prev + transcript);
+      },
+    });
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const folderButtonRef = useRef<HTMLButtonElement>(null);
@@ -644,6 +652,54 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             {i18nService.t('coworkDropFileHint')}
           </div>
         )}
+        {isListening && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[inherit] pointer-events-none">
+            <div className="flex items-center gap-3 rounded-full dark:bg-[#3a3a3e] bg-[#e0e0e4] px-2 py-1.5 shadow-lg pointer-events-auto">
+              <button
+                type="button"
+                onClick={cancelListening}
+                className="w-7 h-7 rounded-full flex items-center justify-center dark:bg-[#58585c] bg-[#b0b0b4] hover:opacity-80 transition-opacity"
+                title={i18nService.t('coworkVoiceCancel')}
+              >
+                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <div className="flex items-center gap-[2px] h-5 px-1">
+                {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                  <span
+                    key={i}
+                    className="inline-block w-[2.5px] rounded-full dark:bg-white/70 bg-gray-500/70"
+                    style={{
+                      animation: `voiceWave 0.8s ease-in-out ${i * 0.1}s infinite alternate`,
+                    }}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={confirmListening}
+                className="w-7 h-7 rounded-full flex items-center justify-center bg-claude-accent hover:bg-claude-accentHover transition-colors"
+                title={i18nService.t('coworkVoiceConfirm')}
+              >
+                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </button>
+            </div>
+            {interimTranscript && (
+              <div className="absolute bottom-1 left-0 right-0 text-[11px] dark:text-claude-darkTextSecondary text-claude-textSecondary italic truncate text-center px-4">
+                {interimTranscript}
+              </div>
+            )}
+            <style>{`
+              @keyframes voiceWave {
+                0% { height: 4px; }
+                100% { height: 16px; }
+              }
+            `}</style>
+          </div>
+        )}
         {isLarge ? (
           <>
             <textarea
@@ -700,6 +756,22 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                     disabled={disabled || isStreaming || isAddingFile}
                   >
                     <PaperClipIcon className="h-4 w-4" />
+                  </button>
+                )}
+                {!remoteManaged && isSpeechSupported && (
+                  <button
+                    type="button"
+                    onClick={startListening}
+                    className={`flex items-center justify-center p-1.5 rounded-lg text-sm transition-colors ${
+                      isListening
+                        ? 'text-red-500 opacity-50 cursor-not-allowed'
+                        : 'dark:text-claude-darkTextSecondary text-claude-textSecondary dark:hover:bg-claude-darkSurfaceHover hover:bg-claude-surfaceHover dark:hover:text-claude-darkText hover:text-claude-text'
+                    }`}
+                    title={i18nService.t('coworkVoiceStart')}
+                    aria-label={i18nService.t('coworkVoiceStart')}
+                    disabled={disabled || isStreaming || isListening}
+                  >
+                    <MicrophoneIcon className="h-4 w-4" />
                   </button>
                 )}
                 {!remoteManaged && (
@@ -762,6 +834,22 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 >
                   <PaperClipIcon className="h-4 w-4" />
                 </button>
+                {isSpeechSupported && (
+                  <button
+                    type="button"
+                    onClick={startListening}
+                    className={`flex-shrink-0 p-1.5 rounded-lg transition-colors ${
+                      isListening
+                        ? 'text-red-500 opacity-50 cursor-not-allowed'
+                        : 'dark:text-claude-darkTextSecondary text-claude-textSecondary dark:hover:bg-claude-darkSurfaceHover hover:bg-claude-surfaceHover dark:hover:text-claude-darkText hover:text-claude-text'
+                    }`}
+                    title={i18nService.t('coworkVoiceStart')}
+                    aria-label={i18nService.t('coworkVoiceStart')}
+                    disabled={disabled || isStreaming || isListening}
+                  >
+                    <MicrophoneIcon className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             )}
 
